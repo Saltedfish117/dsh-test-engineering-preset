@@ -1,12 +1,16 @@
-# 测试验收（dsh-test-acceptance-preset）
+# 测试工程（Test Engineering）
 
-给 DeepSeek Harness 加一个「测试验收」预设：选中后，agent 先问清测试用例在哪、需求文档在哪、输出目录在哪，再按统一格式把测试中发现的问题输出成 Markdown 报告。
+插件包名：`dsh-test-engineering-preset`；模式标识：`test-engineering`。
+
+给 DeepSeek Harness 加一个「测试工程」预设：选中后，agent 先问清测试用例在哪、需求文档在哪、输出目录在哪，再按统一格式把测试中发现的问题输出成 Markdown 报告。
 
 之前那套 `AGENT_PROMPT.md` + `README.md` + `问题模板.md` + `校验.ps1` 的作用是「把指令贴给 agent、再手改路径」。现在指令、模板、校验脚本都打包进插件，路径由会话里的问答决定，不需要再手动改 prompt。
 
+插件还带一个可迭代的知识库：测试中验证过的入口、坑与口径由 agent 写回，你在左侧导航的「测试工程配置」页审阅和维护；它不写进插件源码，所以换项目、升版本都不用改代码。
+
 ## 装好之后怎么用
 
-1. 新建会话时在模式（Agent preset）选择器里选「测试验收」。
+1. 新建会话时在模式（Agent preset）选择器里选「测试工程」。
 2. agent 的第一个动作是问三件事：
    - 测试用例在哪（可选，没有就说没有）
    - 需求文档在哪（可选，没有就说没有）
@@ -32,14 +36,28 @@
 pwsh -NoProfile -File "<插件目录>/skills/test-report/assets/校验.ps1" -Path "<输出目录>"
 # 只有 Windows PowerShell 5.1 时：
 powershell -NoProfile -ExecutionPolicy Bypass -File "<插件目录>/skills/test-report/assets/校验.ps1" -Path "<输出目录>"
+
+# 自动修 H1 与漏写的 ../ 截图前缀，改完自动重查：
+pwsh -NoProfile -File "<插件目录>/skills/test-report/assets/校验.ps1" -Path "<输出目录>" -Fix
+
+# 状态变化时一次同步文件名、H1 与元信息（-DryRun 只预览）：
+pwsh -NoProfile -File "<插件目录>/skills/test-report/assets/改名.ps1" -Path "<报告路径>" -Status 待验证
 ```
+
+校验的几条口径：
+
+- 元信息「当前状态」表格与列表两种写法都认：`| 当前状态 | 待修复 |` 或 `- 当前状态：待修复`；值必须在状态枚举内，并与文件名状态一致。
+- 截图按「报告同级 `截图/`」和「父级 `../截图/`」双解析，两种都找不到才报错；`-Fix` 会把子目录报告漏写的 `../` 补上。
+- 末尾输出按级别 / 状态 / 定位的汇总，可直接贴进最终回复。
 
 ## 它继承 PTC 模式
 
-预设的插件清单以随 DSH 发布的 `ptc` 预设为基础：工具通过 `run_code` 程序调用（`tools.read(...)`、`tools.ask_user_question(...)`、`tools.skill(...)`），与 PTC 模式一致。差异只有两处：
+预设的插件清单以随 DSH 发布的 `ptc` 预设为基础：工具通过 `run_code` 程序调用（`tools.read(...)`、`tools.ask_user_question(...)`、`tools.skill(...)`），与 PTC 模式一致。差异只有四处：
 
 1. `persona` 换成「先问参数、再按规范输出」的模式引导；
-2. `skill-filesystem` 额外挂载本包的 `skills/` 目录。
+2. `skill-filesystem` 额外挂载本包的 `skills/` 目录；
+3. 挂 `sections` 子插件，把通用规则注入本模式会话；
+4. 挂 `knowledge` 子插件，注入知识库索引并注册 `test_knowledge` 工具。
 
 因此 DSH 升级后 `ptc` 预设若有变化，需要把变化同步到 `cordis.patch.yml`。
 
@@ -52,7 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<插件目录>/skills/test-
 ## 目录结构
 
 ```text
-dsh-test-acceptance-preset/
+dsh-test-engineering-preset/
 ├── package.json            # 包清单：dsh.bundle.patch、engines.dsh、导出资源
 ├── cordis.patch.yml        # 预设声明：persona 引导 + PTC 工具清单 + 挂载技能目录
 ├── locale/{en,zh}.json     # 插件标题与说明
@@ -65,7 +83,8 @@ dsh-test-acceptance-preset/
     │   └── workflow.md     # 执行、定级合并、复测、校验、自检清单
     └── assets/
         ├── 问题模板.md      # 单条报告的复制源
-        ├── 校验.ps1        # 校验脚本（UTF-8 BOM，兼容 5.1）
+        ├── 校验.ps1        # 校验脚本（UTF-8 BOM，兼容 5.1；-Fix 自动修 H1 与截图前缀）
+        ├── 改名.ps1        # 状态变化时一次同步文件名、H1 与元信息
         └── 示例/           # 一份示例报告与示意截图
 ```
 
@@ -77,23 +96,50 @@ dsh-test-acceptance-preset/
 - `README.md` 的规范拆进 `references/`，通用化了端、页面、用例来源等字段；
 - `问题模板.md`、`校验.ps1` 原样收进 `assets/`，校验脚本补了文件名长度、保留名、标题重复和状态枚举检查。
 
-## 通用指令注入
+## 通用规则
 
-插件详情页有一个「通用指令注入」区：维护若干小节（标题 + 内容 + 启用开关），每节的内容会拼进「测试验收」会话的系统提示，像 AGENTS.md 一样常驻，不用每轮重贴。
+左侧导航「测试工程配置」页上方是「通用规则」：维护若干小节（标题 + 内容 + 启用开关），每节的内容会拼进「测试工程」会话的系统提示，像 AGENTS.md 一样常驻，不用每轮重贴。
 
-- 只对「测试验收」会话生效，普通会话不受影响。
-- 新会话行有「指令小节 n/m」按钮：点开只切换**本次会话**生效的范围；这次的选择会记成下次新会话的默认。
-- 内容按小节顺序注入，没打开的小节不注入；删掉小节时，会话里对它的引用一并清理。
-- 数据存在 `$DSH_HOME/storages/dsh-test-acceptance-preset/sections.json`（`$DSH_HOME` 缺省 `~/.dsh`），与工作区无关，跨项目共用一份；**明文保存**，不要填生产密码。
+- 只对「测试工程」会话生效，普通会话不受影响。
+- 会话里没有单独的开关：在「通用规则」中启用的小节就是这个模式下的默认注入内容。
+- 需要按会话临时调整的，用另一个插件「会话动态指令」。
+- 内容按小节顺序注入，没打开的小节不注入。
+- 数据存在 `$DSH_HOME/storages/dsh-test-engineering-preset/sections.json`（`$DSH_HOME` 缺省 `~/.dsh`），与工作区无关，跨项目共用一份；**明文保存**，不要填生产密码。
 - 每节内容上限 4000 字，注入总量上限 12000 字，超出按顺序截断。
+
+## 知识库（运行中积累，可在左侧导航独立页管理）
+
+「通用规则」记的是你手写的固定约束；知识库记的是**跑测试时验证出来的经验**：某端的正确入口与陷阱、接口字段口径、工具命令用法、环境限制。它由 agent 在运行中写回，你在左侧导航的「测试工程配置」页审阅和维护，不需要改插件源码。
+
+- **agent 写回**：会话里通过 `tools.test_knowledge(...)` 的 `add` / `update` 写入或修正条目；注入只带「平台 · 分类 · 标题 + 摘要」的索引，正文按需用 `get` 取，不会把整库塞进上下文。
+- **你维护**：「测试工程配置」页下方的「知识库」区域：搜索、按端/类别筛选、编辑、启停、拖拽排序、删除、JSON 导出、粘贴 JSON 或 Markdown 导入。
+- **条目字段**：标题、摘要（注入索引时显示）、正文、平台（通用 / 小程序 / Web / App / 接口）、类别（环境能力 / 判定口径 / 取证方法 / 项目特性 / 工具用法 / 其他）、标签、启用开关；命中次数会记录，便于清理长期没用的条目。
+- **数据位置**：`$DSH_HOME/storages/dsh-test-engineering-preset/knowledge/`，每条知识一个 Markdown 文件（文件名 `<标题>-<id>.md`，元信息写在开头的 front matter 里），可以直接在编辑器、文件管理器或 git 里查看和修改；与通用规则同目录、跨项目共用一份，**明文保存**，不要填生产密码。
+- **旧数据迁移**：旧版单文件 `knowledge.json` 会在首次读取时自动拆成文件，原文件改名为 `knowledge.json.migrated-<时间戳>` 保留，不删数据。
+- **容量**：最多 300 条，单条正文 8000 字；注入索引总预算 3000 字，超出部分只提示「另有 N 条」，由 agent 按需检索。
+- **导入历史笔记**：按二 / 三级标题分段粘贴即可，一段生成一个条目；导入后默认启用，可再逐条调整平台与类别。
+
+## 自动复盘（主会话只标记，后台整理）
+
+主会话不再自己写知识条目：发现值得沉淀的经验时调用 `test_mark`，只记一句话要点。每轮回复结束后，插件用一次模型调用把标记整理成知识库条目（同名条目会转成更新），然后清空标记。
+
+- **配置**：「知识库」区域顶部的「自动复盘」。可开关、选触发方式（默认「有标记才整理」，也可「每轮都整理」）、单独选择模型和思考强度。指定模型时，强度菜单与会话共用模型目录，只列这个模型支持的档位；选「模型默认」让模型决定。模型跟随会话时也可覆盖强度，目标模型不支持时回退到模型默认。点「保存设置」生效，不会更改主会话的模型或强度。
+- **实现**：不常驻后台 agent，每轮结束触发一次模型调用，输入是「知识库索引 + 本轮标记 + 本轮回复节选」，输出 JSON 条目后由 Host 写入。这样不产生额外会话、不占用 subagent 名额、也不会递归触发。
+- **数据位置**：标记与设置存 `$DSH_HOME/storages/dsh-test-engineering-preset/curator.json`。
 
 ## 目录结构（补充）
 
 ```text
 lib/
-├── index.js       # Host 插件：/api/test-acceptance-sections/* 读写接口
-├── store.js       # JSON 读写、原子写、缓存、会话选择与注入文本
-└── sections.js    # 预设子插件：往系统提示注入小节内容
+├── index.js            # Host 插件：通用规则与知识库的 HTTP 读写接口
+├── store.js            # 通用规则的 JSON 读写、原子写、缓存、会话选择与注入文本
+├── sections.js         # 预设子插件：往系统提示注入通用规则
+├── knowledge-store.js  # 知识库的 JSON 读写、检索、命中计数与索引文本
+└── knowledge.js        # 预设子插件：注入知识库索引 + 注册 test_knowledge 工具
 client/
-└── client.js      # 插件页配置面板 + 会话行按钮 + 会话面板
+└── client.js           # 左侧导航「测试工程配置」页（上方通用规则，下方知识库）
 ```
+
+## 开源许可
+
+本项目采用 [MIT 许可证](./LICENSE)。

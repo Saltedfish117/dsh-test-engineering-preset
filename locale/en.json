@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Acceptance Testing",
-    "description": "Pick it in the session's agent-preset selector: it asks for the test cases, the requirement document and the output directory before testing, then writes one Markdown file per failed case with screenshots, status and self-check validation, plus a first-pass call on whether the front end or the back end owns the defect. Tools run through run_code, like the PTC preset.",
+    "title": "Test Engineering",
+    "description": "Choose Test Engineering in the session's mode selector: it asks for the test cases, the requirement document and the output directory before testing, then writes one Markdown file per failed case with screenshots, status and self-check validation, plus a first-pass call on whether the front end or the back end owns the defect. A built-in knowledge base, editable in the sidebar, keeps entries, traps and field rules the agent writes back during a run. Tools run through run_code, like the PTC preset.",
     "detail": "docs/DETAIL.md"
   }
 }

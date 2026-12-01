@@ -1,7 +1,7 @@
 {
-  "name": "dsh-test-acceptance-preset",
+  "name": "dsh-test-engineering-preset",
   "version": "0.1.0",
-  "description": "DeepSeek Harness 预设模式：测试验收。选定该模式后，agent 先询问测试用例、需求文档与输出目录，再逐条执行测试，把未通过项输出为 Markdown 报告，并给出前端还是后端的初步定位。",
+  "description": "DeepSeek Harness 预设模式：测试工程。选定该模式后，agent 先询问测试用例、需求文档与输出目录，再逐条执行测试，把未通过项输出为 Markdown 报告，并给出前端还是后端的初步定位。",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -9,11 +9,13 @@
     "deepseek-harness",
     "dsh-bundle",
     "agent-preset",
-    "test-acceptance"
+    "test-engineering"
   ],
   "exports": {
     ".": "./lib/index.js",
     "./sections": "./lib/sections.js",
+    "./knowledge": "./lib/knowledge.js",
+    "./curator": "./lib/curator.js",
     "./client": "./client/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",

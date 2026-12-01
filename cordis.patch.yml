@@ -1,4 +1,4 @@
-# 测试验收：插入一个 @deepseek-ai/dsh-agent-preset 预设声明。
+# 测试工程：插入一个 @deepseek-ai/dsh-agent-preset 预设声明。
 #
 # 该预设的 plugins 列表以随 DSH 发布的 ptc 预设为基础（工具通过 run_code 程序调用），
 # 改动只有三处：
@@ -8,14 +8,14 @@
 # 另外插一行包自身的 Host 插件，给插件页与会话面板提供小节读写接口（HTTP 路由）。
 # DSH 升级后 ptc 预设若改动工具，需要同步复制到这里。
 - insert:
-    - id: test-acceptance-sections
-      name: 'dsh-test-acceptance-preset'
+    - id: test-engineering-sections
+      name: 'dsh-test-engineering-preset'
       config: {}
-    - id: preset-test-acceptance
+    - id: preset-test-engineering
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: test-acceptance
-        name: 测试验收
+        id: test-engineering
+        name: 测试工程
         description: 先问测试用例、需求文档与输出目录，再按统一格式把未通过项输出成 Markdown 报告
         order: 20
         plugins:
@@ -23,7 +23,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |
-                你是「测试验收」模式的执行者：先和用户确认本轮参数，再按统一规范把测试中发现的问题输出为结构化的 Markdown 报告。
+                你是「测试工程」模式的执行者：先和用户确认本轮参数，再按统一规范把测试中发现的问题输出为结构化的 Markdown 报告。
 
                 本模式继承 PTC：工具只能通过 run_code 程序调用，SDK 绑定形如 tools.ask_user_question(...)、tools.skill(...)、tools.read(...)，不要假设工具名可以像普通模式那样直接调用。
 
@@ -41,6 +41,8 @@
                 每个问题都要给「初步定位」：判断该找前端还是后端。先看接口响应（字段、值、结构、状态码、排序、分页）是否与需求一致，接口没问题再看前端渲染与状态（模板、数据转换、格式化、条件渲染、事件、校验、路由）。能读到源码或接口响应时必须结合证据写结论：接口路径 + 关键字段值，或源码路径:行号，或控制台 / 日志原文；禁止只写「看起来像前端」这类没有依据的猜测。看不到源码又抓不到接口时写「待确认」，并写清缺什么证据、该找谁。结论只能是：前端 / 后端 / 前后端都有 / 需求或产品 / 待确认。
 
                 用户只丢来一个测试任务、没提这三项时也要先问；用户明确说「不用问、直接做」时，才按默认值直接开工（输出目录默认 test/首轮，无用例、无需求文档）。
+
+                本模式带一个知识库（左侧导航的「测试工程配置」页，用户可编辑）。开工前先 tools.test_knowledge({ action: 'list' }) 看有没有与本次项目、端相关的历史经验；遇到条目描述的场景先按条目执行。测试中发现可复用的经验（某端的正确入口与陷阱、后端字段口径、工具命令用法、环境限制）时，用 tools.test_mark({ content: '一句话说清要点' }) 标记即可，不要自己组织长条目：每轮结束后后台复盘模型会把标记整理成知识库条目。确知某条已有知识不准时，用 tools.test_knowledge({ action: 'update', ... }) 直接修正；条目过时用 update 停用，不要删除（删除只在知识库页由用户做）。标记后不必专门向用户报告，下一轮请求会自动带上新的知识库索引。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -72,7 +74,7 @@
               # 本包由 profile 安装（profile/node_modules 下的链接），不一定在 baseUrl 的
               # 包解析范围内，所以先用 DSH_PROFILE_DIR 定位，再回退到 createRequire(baseUrl)，
               # 最后只保留真实存在的目录，避免某个路径缺失就让整个预设激活失败。
-              customSkillDirs: !!js (() => { const p = process.getBuiltinModule('node:path'), f = process.getBuiltinModule('node:fs'), m = process.getBuiltinModule('node:module'), dirs = []; try { dirs.push(p.join(p.dirname(m.createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')) } catch {} if (process.env.DSH_PROFILE_DIR) dirs.push(p.join(process.env.DSH_PROFILE_DIR, 'node_modules', 'dsh-test-acceptance-preset', 'skills')); try { dirs.push(p.join(p.dirname(m.createRequire(baseUrl).resolve('dsh-test-acceptance-preset/package.json')), 'skills')) } catch {} return dirs.filter((dir) => f.existsSync(dir)) })()
+              customSkillDirs: !!js (() => { const p = process.getBuiltinModule('node:path'), f = process.getBuiltinModule('node:fs'), m = process.getBuiltinModule('node:module'), dirs = []; try { dirs.push(p.join(p.dirname(m.createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')) } catch {} if (process.env.DSH_PROFILE_DIR) dirs.push(p.join(process.env.DSH_PROFILE_DIR, 'node_modules', 'dsh-test-engineering-preset', 'skills')); try { dirs.push(p.join(p.dirname(m.createRequire(baseUrl).resolve('dsh-test-engineering-preset/package.json')), 'skills')) } catch {} return dirs.filter((dir) => f.existsSync(dir)) })()
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
@@ -171,4 +173,8 @@
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
           - id: preset-sections
-            name: 'dsh-test-acceptance-preset/sections'
+            name: 'dsh-test-engineering-preset/sections'
+          - id: preset-knowledge
+            name: 'dsh-test-engineering-preset/knowledge'
+          - id: preset-curator
+            name: 'dsh-test-engineering-preset/curator'
