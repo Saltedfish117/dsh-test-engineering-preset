@@ -101,16 +101,15 @@ whenToUse: 用户要求执行或回归测试、验收某个功能，或要求把
 ## 6. 模板与校验
 
 - 单条报告从 `assets/问题模板.md` 复制改写，删掉所有占位符。
-- 写完运行随包校验脚本（有 PowerShell 7 用 `pwsh`，只有 Windows PowerShell 5.1 时用 `powershell` 并带 `-ExecutionPolicy Bypass`）：
-  `pwsh -NoProfile -File "<本技能目录>/assets/校验.ps1" -Path "<输出目录>"`
-  `powershell -NoProfile -ExecutionPolicy Bypass -File "<本技能目录>/assets/校验.ps1" -Path "<输出目录>"`
+- 写完运行随包校验脚本（Node 脚本，Windows / macOS / Linux 通用，只用内置模块、不需要装依赖）：
+  `node "<本技能目录>/assets/校验.mjs" -Path "<输出目录>"`
   把真实结果写进最终回复；校验不通过就改到通过为止。脚本末尾会给出按级别 / 状态 / 定位的汇总，可直接贴进最终回复。
 - H1 与文件名不一致、子目录报告漏写 `../截图/` 时，加 `-Fix` 自动修改后重查：
-  `pwsh -NoProfile -File "<本技能目录>/assets/校验.ps1" -Path "<输出目录>" -Fix`
+  `node "<本技能目录>/assets/校验.mjs" -Path "<输出目录>" -Fix`
 - 状态变化（待修复 → 待验证 / 已验证等）用改名脚本一次同步文件名、H1 与元信息，不要手改三处：
-  `pwsh -NoProfile -File "<本技能目录>/assets/改名.ps1" -Path "<报告路径>" -Status 待验证`
+  `node "<本技能目录>/assets/改名.mjs" -Path "<报告路径>" -Status 待验证`
   加 `-DryRun` 只看将要做的修改。
-- 两个都没有时按 `references/workflow.md` 末尾的自检清单人工核对，并在最终回复写明「未运行校验脚本」及原因。
+- Node 不可用时按 `references/workflow.md` 末尾的自检清单人工核对，并在最终回复写明「未运行校验脚本」及原因。
 
 ## 7. 最终回复
 

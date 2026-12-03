@@ -1,7 +1,7 @@
 {
   "name": "dsh-test-engineering-preset",
-  "version": "0.1.0",
-  "description": "DeepSeek Harness 预设模式：测试工程。选定该模式后，agent 先询问测试用例、需求文档与输出目录，再逐条执行测试，把未通过项输出为 Markdown 报告，并给出前端还是后端的初步定位。",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness 预设模式：测试工程。选定该模式后，agent 先询问测试用例、需求文档与输出目录，再逐条执行测试，把未通过项输出为 Markdown 报告，并给出前端还是后端的初步定位。也能按给定模板写测试用例。",
   "type": "module",
   "license": "MIT",
   "keywords": [

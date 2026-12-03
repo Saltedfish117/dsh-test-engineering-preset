@@ -140,20 +140,16 @@
 
 ## 8. 校验
 
-在输出目录的上级或仓库根目录运行随包脚本：
+在输出目录的上级或仓库根目录运行随包脚本（Node 脚本，Windows / macOS / Linux 通用）：
 
-```powershell
-# 有 PowerShell 7
-pwsh -NoProfile -File "<本技能目录>/assets/校验.ps1" -Path "<输出目录>"
-
-# 只有 Windows PowerShell 5.1（默认执行策略会拦截脚本，必须加 Bypass）
-powershell -NoProfile -ExecutionPolicy Bypass -File "<本技能目录>/assets/校验.ps1" -Path "<输出目录>"
+```bash
+node "<本技能目录>/assets/校验.mjs" -Path "<输出目录>"
 ```
 
 - 通过：脚本退出码 0，输出每个文件的 `PASS` 与汇总行。
 - 失败：按输出逐条修（文件名、状态、段落、截图路径、初步定位），修完重跑。
 - 目录里没有待校验的 `.md` 时脚本返回 1，先确认是否真的没有任何失败项。
-- 两个命令都不可用：按下面第 10 节清单人工核对，并在最终回复写明「未运行校验脚本」。
+- Node 不可用：按下面第 10 节清单人工核对，并在最终回复写明「未运行校验脚本」。
 
 ## 9. 复测与状态流转
 
