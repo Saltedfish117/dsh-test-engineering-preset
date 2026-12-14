@@ -6,6 +6,8 @@
 #   2. skill-filesystem 额外挂载本包 skills/ 目录，提供 test-report、test-case 技能；
 #   3. 末尾挂 preset-sections，把「通用指令小节」注入本预设的会话。
 # 另外插一行包自身的 Host 插件，给插件页与会话面板提供小节读写接口（HTTP 路由）。
+# 已按 DSH 0.3.0-rc.1 的 ptc 预设同步：tool-executor-ptc 改名 tool-registry-ptc，
+# tool-office 改名 tool-document（office_* 工具随之变为 document_*）。
 # DSH 升级后 ptc 预设若改动工具，需要同步复制到这里。
 - insert:
     - id: test-engineering-sections
@@ -165,12 +167,12 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"

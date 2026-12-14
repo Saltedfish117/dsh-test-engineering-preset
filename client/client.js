@@ -1665,11 +1665,12 @@ window.__ModuleLoader__.load({
           ),
         )
         // 这是插件全局设置，不调用 selectModel，不会改变任何真实会话的模型。
-        // 远程命名空间可选：即使宿主断开，知识库仍能打开、保留草稿并重试。
+        // DSH 0.3 起模型目录由 remote.models.catalog() 提供；远程命名空间可选，
+        // 即使宿主断开，知识库仍能打开、保留草稿并重试。
         const readCatalog = () => {
-          const session = ctx.get('remote.session')
-          if (!session) throw new Error('会话模型目录暂不可用')
-          return session.modelCatalog()
+          const models = ctx.get('remote.models')
+          if (!models) throw new Error('会话模型目录暂不可用')
+          return models.catalog()
         }
         ctx.slots.inject('main', () =>
           ctx.slots.register({ name: 'main', key: PANEL_ID }, (props) => h(PluginPage, { ...props, readCatalog })),

@@ -70,6 +70,7 @@ node "<插件目录>/skills/test-report/assets/改名.mjs" -Path "<报告路径>
 
 ## 安装
 
+- 当前版本面向 DSH 0.3.x（在 `0.3.0-rc.1` 上验证）；DSH 0.2.x 请使用 0.2.0。
 - 图形界面：**Plugins** → **Add plugin**，选择本目录（本地目录安装）。
 - 也可以让 agent 用 `plugin_manager` 的 `install_bundle` 指向本目录。
 - 装好后在 Plugins 页能看到对应 bundle 行；模式出现在会话的模式选择器里（新建会话时可用；支持切换模式的会话也可以直接切换）。

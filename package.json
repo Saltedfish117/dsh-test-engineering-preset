@@ -1,6 +1,6 @@
 {
   "name": "dsh-test-engineering-preset",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "DeepSeek Harness 预设模式：测试工程。选定该模式后，agent 先询问测试用例、需求文档与输出目录，再逐条执行测试，把未通过项输出为 Markdown 报告，并给出前端还是后端的初步定位。也能按给定模板写测试用例。",
   "type": "module",
   "license": "MIT",
@@ -11,6 +11,9 @@
     "agent-preset",
     "test-engineering"
   ],
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
   "exports": {
     ".": "./lib/index.js",
     "./sections": "./lib/sections.js",
@@ -29,12 +32,10 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "dsh": {
-    "engines": {
-      "dsh": "^0.2.3-alpha.2"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
