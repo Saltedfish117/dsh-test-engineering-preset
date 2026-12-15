@@ -1,36 +1,31 @@
 #!/usr/bin/env node
 /**
- * 改一份测试问题报告的状态，并同步文件名、H1 与元信息。
+ * 改一份测试问题 Word 报告的状态，并同步文件名、H1（Word「标题 1」）、
+ * 元信息「当前状态」以及 docProps 的标题。
  *
- * 报告状态变化时，文件名、H1、元信息「当前状态」三处必须一起改，手工改容易漏。本脚本一次完成：
+ * 报告状态变化时四处必须一致，手工改容易漏；本脚本一次完成：
  *   1. 文件名最后一段状态改成 -Status；
- *   2. H1 改成新文件名（去掉 .md）；
- *   3. 元信息「当前状态」改成新状态（表格与列表两种写法都支持；没有该字段时给出提示，不改）。
+ *   2. 唯一 H1 改成新文件名（去掉 .docx）；
+ *   3. 元信息表格「当前状态」行的值改成新状态；
+ *   4. docProps/core.xml 的 dc:title 跟着改。
  *
- * 写入统一用 UTF-8 BOM，与校验脚本产出的报告一致；不覆盖已存在的目标文件；
- * 先写临时文件再替换，任一步失败都不会留下半截内容。
+ * 不覆盖已存在的目标文件；先写临时文件再改名，失败时不留下半截内容。
  * 只用 Node 内置模块，Windows / macOS / Linux 行为一致。
  *
  * 用法：
- *   node 改名.mjs -Path "test/首轮/P1-订单列表-金额列错位-待修复.md" -Status 待验证
- *   node 改名.mjs -Path "...md" -Status 已验证 -DryRun
+ *   node 改名.mjs -Path "test/首轮/P1-订单列表-金额列错位-待修复.docx" -Status 待验证
+ *   node 改名.mjs -Path "...docx" -Status 已验证 -DryRun
  * 参数同时接受 PowerShell 风格（-Path / -Status / -DryRun）与 Node 风格（--path / --status / --dry-run）。
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { STATUS_VALUES, NAME_PATTERN } from './lib/spec.mjs'
+import {
+  readDocxEntries, writeDocxEntries, getDocumentXml, getSections, readMetaStatus,
+  setReportHeadingInXml, setReportStatusInXml, setCoreTitleInXml,
+} from './lib/ooxml.mjs'
 
-const STATUS_VALUES = ['待修复', '修复中', '待验证', '已验证', '已关闭', '不修复', '延期']
-const STATUS_TOKENS = STATUS_VALUES.join('|')
-const NAME_PATTERN = new RegExp(`^(?<head>.+)-(?<status>${STATUS_TOKENS})\\.md$`)
-const H1_PATTERN = /^#[ \t]+(.+?)[ \t]*$/m
-const STATUS_TABLE_PATTERN = /^\|\s*当前状态\s*\|\s*(?<status>[^|\r\n]+?)\s*\|/m
-const STATUS_LIST_PATTERN = /^[ \t]*(?:[-*][ \t]+)?当前状态[ \t]*[:：][ \t]*(?<status>.+?)[ \t]*$/m
-const META_TABLE_PATTERN = /^\|\s*字段\s*\|/m
-
-/**
- * 解析命令行参数：同时接受 -Path/--path 与位置参数，-Status/--status 取下一个值。
- * 返回 { path, status, dryRun }。
- */
+/** 解析命令行参数：-Path 报告路径，-Status 目标状态，-DryRun 只预览。 */
 function parseArgs(argv) {
   const options = { path: '', status: '', dryRun: false, rest: [] }
   for (let i = 0; i < argv.length; i++) {
@@ -46,49 +41,20 @@ function parseArgs(argv) {
       options.rest.push(arg)
     }
   }
-  // 位置参数兜底：第一个当路径，第二个当状态
   if (!options.path && options.rest.length > 0) { options.path = options.rest[0] }
   if (!options.status && options.rest.length > 1) { options.status = options.rest[1] }
   return options
 }
 
-/** 读文本并剥掉 UTF-8 BOM，避免 BOM 让 H1 的 ^ 锚点失配。 */
-function readText(file) {
-  let text = fs.readFileSync(file, 'utf8')
-  if (text.charCodeAt(0) === 0xfeff) { text = text.slice(1) }
-  return text
-}
-
-/** 以 UTF-8 BOM 写回 Markdown 报告。 */
-function writeReportText(file, text) {
-  fs.writeFileSync(file, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text, 'utf8')]))
-}
-
-/** 把「当前状态」的值改成指定状态；找不到该字段时返回 null。 */
-function setReportStatus(text, status) {
-  const table = STATUS_TABLE_PATTERN.exec(text)
-  if (table) {
-    const start = table.index + table[0].indexOf(table.groups.status)
-    return text.slice(0, start) + status + text.slice(start + table.groups.status.length)
-  }
-  const list = STATUS_LIST_PATTERN.exec(text)
-  if (list) {
-    const start = list.index + list[0].indexOf(list.groups.status)
-    return text.slice(0, start) + status + text.slice(start + list.groups.status.length)
-  }
-  return null
-}
-
 function main() {
   const options = parseArgs(process.argv.slice(2))
-
   if (!options.path) {
-    console.log('缺少报告路径：用 -Path <报告.md> 指定');
+    console.log('缺少报告路径：用 -Path <报告.docx> 指定')
     process.exitCode = 1
     return
   }
   if (!STATUS_VALUES.includes(options.status)) {
-    console.log(`目标状态不在枚举内：${options.status || '（空）'}；只能是 ${STATUS_VALUES.join(' / ')}`)
+    console.log('目标状态不在枚举内：' + (options.status || '（空）') + '；只能是 ' + STATUS_VALUES.join(' / '))
     process.exitCode = 1
     return
   }
@@ -97,12 +63,12 @@ function main() {
   let stat = null
   try { stat = fs.statSync(filePath) } catch { /* 不存在 */ }
   if (!stat) {
-    console.log(`文件不存在：${options.path}`)
+    console.log('文件不存在：' + options.path)
     process.exitCode = 1
     return
   }
-  if (!stat.isFile() || path.extname(filePath).toLowerCase() !== '.md') {
-    console.log(`只处理单个 .md 报告：${filePath}`)
+  if (!stat.isFile() || path.extname(filePath).toLowerCase() !== '.docx') {
+    console.log('只处理单个 .docx 报告：' + filePath)
     process.exitCode = 1
     return
   }
@@ -112,105 +78,129 @@ function main() {
   NAME_PATTERN.lastIndex = 0
   const nameMatch = NAME_PATTERN.exec(fileName)
   if (!nameMatch) {
-    console.log(`文件名不符合 <级别>-<功能类别>-<简要描述>-<状态>.md：${fileName}`)
+    console.log('文件名不符合 <级别>-<功能类别>-<简要描述>-<状态>.docx：' + fileName)
     console.log('先跑 校验.mjs 把文件名修好，再改状态。')
     process.exitCode = 1
     return
   }
 
-  const oldStatus = nameMatch.groups.status
-  const newName = `${nameMatch.groups.head}-${options.status}.md`
-  const newBase = path.basename(newName, '.md')
+  const newName = nameMatch.groups.level + '-' + nameMatch.groups.category + '-' + nameMatch.groups.desc + '-' + options.status + '.docx'
+  const newBase = newName.slice(0, -5)
   const newPath = path.join(fileDir, newName)
   const renaming = newPath !== filePath
 
   if (renaming && fs.existsSync(newPath)) {
-    console.log(`目标文件已存在，不覆盖：${newPath}`)
+    console.log('目标文件已存在，不覆盖：' + newPath)
     process.exitCode = 1
     return
   }
 
-  let text = readText(filePath)
+  let entries
+  let docXml
+  try {
+    entries = readDocxEntries(filePath)
+    docXml = getDocumentXml(entries)
+  } catch (error) {
+    console.log('无法读取 Word 文档：' + (error && error.message ? error.message : error))
+    process.exitCode = 1
+    return
+  }
+
+  let parsed
+  try { parsed = getSections(docXml) } catch (error) {
+    console.log('解析 Word 文档失败：' + (error && error.message ? error.message : error))
+    process.exitCode = 1
+    return
+  }
+  if (parsed.h1s.length !== 1) {
+    console.log('需要且只能有一个 Word「标题 1」样式的 H1，当前找到 ' + parsed.h1s.length + ' 个：' + fileName)
+    process.exitCode = 1
+    return
+  }
+
   const changes = []
+  let nextXml = docXml
 
-  // 1) 文件名
   if (renaming) {
-    changes.push(`文件名：${fileName} → ${newName}`)
+    changes.push('文件名：' + fileName + ' → ' + newName)
   } else {
-    console.log(`文件名已是目标状态：${fileName}`)
+    console.log('文件名已是目标状态：' + fileName)
   }
 
-  // 2) H1：改成新文件名，并顺手修好历史遗留的 H1 不一致
-  const h1 = H1_PATTERN.exec(text)
-  if (!h1) {
-    console.log(`缺少 H1 标题，先补标题再改名：${fileName}`)
+  // 1) H1 改成新文件名（同时顺手修掉历史不一致）。
+  const oldHeading = parsed.h1s[0].text.trim()
+  if (oldHeading !== newBase) {
+    const result = setReportHeadingInXml(nextXml, newBase)
+    if (!result.changed) {
+      console.log('H1 修改失败：' + fileName)
+      process.exitCode = 1
+      return
+    }
+    nextXml = result.xml
+    changes.push('H1：「' + oldHeading + '」→「' + newBase + '」')
+  }
+
+  // 2) 元信息「当前状态」：必须存在且唯一，否则不进行半截改名。
+  const statusInfo = readMetaStatus(docXml)
+  if (statusInfo.values.length !== 1) {
+    console.log('元信息表「当前状态」行需要恰好有 1 行，当前找到 ' + statusInfo.values.length + ' 行：' + fileName)
+    console.log('请先用 生成.mjs 重生成这份报告，或补齐元信息表后再改状态。')
     process.exitCode = 1
     return
   }
-  const oldHeading = h1[1].trim()
-  if (oldHeading !== newBase) {
-    changes.push(`H1：「${oldHeading}」→「${newBase}」`)
-    text = text.slice(0, h1.index) + `# ${newBase}` + text.slice(h1.index + h1[0].length)
+  const oldValue = statusInfo.values[0]
+  if (oldValue !== options.status) {
+    const result = setReportStatusInXml(nextXml, options.status)
+    if (!result.changed) {
+      console.log('元信息「当前状态」修改失败：' + fileName)
+      process.exitCode = 1
+      return
+    }
+    nextXml = result.xml
+    changes.push('元信息「当前状态」：「' + oldValue + '」→「' + options.status + '」')
   }
 
-  // 3) 元信息「当前状态」：表格优先，其次列表；两者都没有时只提示
-  const tableMatch = STATUS_TABLE_PATTERN.exec(text)
-  const listMatch = STATUS_LIST_PATTERN.exec(text)
-  const hasMetaTable = META_TABLE_PATTERN.test(text)
-  if (tableMatch) {
-    const oldValue = tableMatch.groups.status.trim()
-    if (oldValue !== options.status) {
-      const start = tableMatch.index + tableMatch[0].indexOf(tableMatch.groups.status)
-      text = text.slice(0, start) + options.status + text.slice(start + tableMatch.groups.status.length)
-      changes.push(`元信息「当前状态」（表格）：「${oldValue}」→「${options.status}」`)
+  // 3) 文档属性里的标题同步成新的文件名主干。
+  let coreChanged = false
+  const coreEntry = entries.get('docProps/core.xml')
+  if (coreEntry) {
+    const coreResult = setCoreTitleInXml(coreEntry.toString('utf8'), newBase)
+    if (coreResult.changed) {
+      entries.set('docProps/core.xml', Buffer.from(coreResult.xml, 'utf8'))
+      coreChanged = true
+      changes.push('文档属性标题已同步为新文件名')
     }
-  } else if (listMatch) {
-    const oldValue = listMatch.groups.status.trim()
-    if (oldValue !== options.status) {
-      const start = listMatch.index + listMatch[0].indexOf(listMatch.groups.status)
-      text = text.slice(0, start) + options.status + text.slice(start + listMatch.groups.status.length)
-      changes.push(`元信息「当前状态」（列表）：「${oldValue}」→「${options.status}」`)
-    }
-  } else if (hasMetaTable) {
-    console.log(`元信息表存在但没有「当前状态」行；改名后请补一行：| 当前状态 | ${options.status} |`)
-  } else {
-    console.log(`没有元信息「当前状态」字段，只同步文件名与 H1；如需记录，可加一行：- 当前状态：${options.status}`)
   }
 
   if (changes.length === 0) {
-    console.log(`无需修改：${fileName}`)
+    console.log('无需修改：' + fileName)
     return
   }
 
   if (options.dryRun) {
     console.log('DryRun，不写文件：')
-    for (const change of changes) { console.log(`  ~ ${change}`) }
+    for (const change of changes) { console.log('  ~ ' + change) }
     return
   }
 
-  // 先写临时文件，成功后再换成新文件名并删除旧文件；任何一步失败都不会留下半截内容
-  if (renaming) {
-    const tmpPath = `${newPath}.tmp`
-    writeReportText(tmpPath, text)
-    try {
-      fs.renameSync(tmpPath, newPath)
-    } catch (error) {
-      try { fs.unlinkSync(tmpPath) } catch { /* 清理失败不影响结论 */ }
-      throw error
-    }
-    fs.unlinkSync(filePath)
-  } else {
-    writeReportText(filePath, text)
+  entries.set('word/document.xml', Buffer.from(nextXml, 'utf8'))
+  try {
+    writeDocxEntries(renaming ? newPath : filePath, entries)
+    if (renaming) { fs.unlinkSync(filePath) }
+  } catch (error) {
+    console.log('写入失败：' + (error && error.message ? error.message : error))
+    process.exitCode = 1
+    return
   }
 
-  console.log(`DONE  ${fileName} → ${renaming ? newName : '文件名不变'}`)
-  for (const change of changes) { console.log(`      ~ ${change}`) }
+  console.log('DONE  ' + fileName + ' → ' + (renaming ? newName : '文件名不变'))
+  for (const change of changes) { console.log('      ~ ' + change) }
   console.log('建议再跑一次 校验.mjs 确认状态一致。')
 }
 
 try {
   main()
 } catch (error) {
-  console.log(`执行失败：${error && error.message ? error.message : error}`)
+  console.log('执行失败：' + (error && error.message ? error.message : error))
   process.exitCode = 1
 }

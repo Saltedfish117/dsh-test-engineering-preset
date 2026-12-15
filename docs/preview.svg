@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="左侧是三个参数问题，右侧是输出的一组带级别色条与状态标记的 Markdown 报告">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="左侧是三个参数问题，右侧是输出的一组带级别色条与状态标记的 Word 报告">
   <!-- 提问卡 -->
   <rect x="32" y="48" width="222" height="204" rx="16" fill="#8A97AA" fill-opacity="0.06" stroke="#8A97AA" stroke-width="2" />
   <rect x="54" y="72" width="92" height="8" rx="4" fill="#8A97AA" fill-opacity="0.5" />
